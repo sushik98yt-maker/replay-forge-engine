@@ -20,4 +20,4 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q .
       - name: Test candidate generation
-        run: python -m unittest -v test_candidate_engine
+        run: python -m unittest -v test_candidate_engine test_map_validation
