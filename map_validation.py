@@ -189,10 +189,14 @@ def validate_map_replay_alignment(
     for values in buckets.values():
         values.sort()
 
-    events = [
+    relevant_events = [
         n for n in replay.notes
         if n.event_type in (NOTE_EVENT_GOOD, NOTE_EVENT_BAD, NOTE_EVENT_MISS)
     ]
+    # This version matches standard color notes only. Slider and chain scoring
+    # types use separate map object arrays and are deliberately excluded.
+    events = [n for n in relevant_events if n.scoringType in (0, 3)]
+    excluded_special_events = len(relevant_events) - len(events)
     unmatched = []
     matched = 0
     used_indices: set[int] = set()
@@ -226,6 +230,7 @@ def validate_map_replay_alignment(
         "difficulty": difficulty,
         "map_note_count": len(map_notes),
         "replay_note_event_count": len(events),
+        "excluded_slider_chain_event_count": excluded_special_events,
         "matched_events": matched,
         "unmatched_replay_events": len(unmatched),
         "map_notes_without_replay_event": max(0, len(map_notes) - matched),
@@ -236,7 +241,7 @@ def validate_map_replay_alignment(
         "unmatched_event_examples": unmatched[:20],
         "limitations": [
             "Checks note event time/lane/layer/color only; it does not simulate saber trajectories or collisions.",
-            "Cut direction, bombs, walls, arcs, chains, and independent score validation are not checked.",
+            "Slider/chain events are excluded from matching; bombs, walls, cut directions, and score validation are not checked.",
             "Map/replay time origins can differ; treat the result as a diagnostic, not proof of valid gameplay.",
             "Variable-BPM v4 audioDataFilename maps are not supported yet.",
         ],
