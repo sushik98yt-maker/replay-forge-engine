@@ -157,9 +157,10 @@ async def score_replay(
 
 @app.post("/training/jobs")
 async def create_training_job(
+    background_tasks: BackgroundTasks,
     map_file: UploadFile = File(...),
     seed_replay: UploadFile = File(...),
-    trials: int = 100,
+    trials: int = 256,
 ) -> dict[str, Any]:
     """Create a job shell. Real training waits for candidate-generation adapter."""
     if trials < 1 or trials > 5000:
@@ -176,15 +177,17 @@ async def create_training_job(
     _save_upload(seed_replay, job_dir / "seed.bsor")
     jobs[job_id] = {
         "id": job_id,
-        "status": "blocked",
+        "status": "queued_variants",
         "trials_requested": trials,
         "trials_completed": 0,
         "best_replay": None,
+        "candidates": [],
         "message": (
-            "Scoring endpoint is ready to wire up, but candidate generation is "
-            "not connected. No trial scores have been fabricated."
+            "Experimental motion variations are queued. Outputs will be unscored; "
+            "independent collision validation and score optimization are not implemented."
         ),
     }
+    background_tasks.add_task(_run_motion_generation, job_id, trials)
     return jobs[job_id]
 
 
