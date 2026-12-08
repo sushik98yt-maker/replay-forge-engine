@@ -68,9 +68,33 @@ def _score_with_simsaber(map_archive: Path, replay_file: Path) -> dict[str, Any]
         with replay_file.open("rb") as stream:
             replay_obj = make_bsor(stream)
         result = calculate_score_assuming_valid_times(map_obj, replay_obj)
-    # Keep the simulator's native result as a string too, since its return type
-    # can change between revisions and should not be misrepresented as pp.
-    return {"simulator": "SimSaber", "score_result": str(result)}
+
+    # SimSaber's documented entry point assumes cut/event times are already
+    # valid. It reconstructs swing/accuracy scoring from the recorded events;
+    # it is not a complete collision simulator and cannot validate misses or
+    # discover new note hits. Report that limitation explicitly.
+    recorded_score = getattr(replay_obj.info, "score", None)
+    try:
+        calculated_score = float(result)
+    except (TypeError, ValueError):
+        calculated_score = None
+    try:
+        recorded_score_value = float(recorded_score) if recorded_score is not None else None
+    except (TypeError, ValueError):
+        recorded_score_value = None
+
+    return {
+        "simulator": "SimSaber",
+        "calculated_score": calculated_score,
+        "recorded_score": recorded_score_value,
+        "recorded_score_matches": (
+            calculated_score == recorded_score_value
+            if calculated_score is not None and recorded_score_value is not None
+            else None
+        ),
+        "validation_scope": "score reconstruction assuming recorded cut times are valid",
+        "full_collision_validation": False,
+    }
 
 
 @app.get("/")
@@ -102,7 +126,7 @@ async def score_replay(
             result = await asyncio.to_thread(_score_with_simsaber, map_path, replay_path)
         except Exception as exc:
             raise HTTPException(422, f"Scoring failed: {exc}") from exc
-    return {"verified_by": "SimSaber", **result}
+    return {"scoring_method": "SimSaber", **result}
 
 
 @app.post("/training/jobs")
