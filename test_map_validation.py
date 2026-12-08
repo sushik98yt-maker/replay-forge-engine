@@ -34,7 +34,15 @@ class MapValidationTests(unittest.TestCase):
             event.cutDirection = 8
             event.cut = None
             event.pre_score = event.post_score = event.acc_score = event.score = 0
-            replay.notes = [event]
+            special = Note()
+            special.note_id = 41108
+            special.event_time = 1.0
+            special.spawn_time = 0.0
+            special.event_type = NOTE_EVENT_MISS
+            special.lineIndex, special.noteLineLayer, special.colorType = 1, 1, 0
+            special.scoringType, special.cutDirection, special.cut = 4, 8, None
+            special.pre_score = special.post_score = special.acc_score = special.score = 0
+            replay.notes = [event, special]
             with replay_path.open("wb") as stream:
                 replay.write(stream)
 
@@ -65,6 +73,7 @@ class MapValidationTests(unittest.TestCase):
 
             report = validate_map_replay_alignment(map_path, replay_path)
             self.assertEqual(report["matched_events"], 1)
+            self.assertEqual(report["excluded_slider_chain_event_count"], 1)
             self.assertEqual(report["alignment_status"], "aligned")
             self.assertFalse(report["gameplay_collision_validation"])
             self.assertFalse(report["score_validation"])
