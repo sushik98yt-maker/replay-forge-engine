@@ -162,7 +162,7 @@ async def create_training_job(
     seed_replay: UploadFile = File(...),
     trials: int = 256,
 ) -> dict[str, Any]:
-    """Create a job shell. Real training waits for candidate-generation adapter."""
+    """Create a job and queue unscored experimental motion variations."""
     if trials < 1 or trials > 5000:
         raise HTTPException(400, "trials must be between 1 and 5000")
     if not map_file.filename or not map_file.filename.lower().endswith(".zip"):
