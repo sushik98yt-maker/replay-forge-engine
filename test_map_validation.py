@@ -69,10 +69,70 @@ class MapValidationTests(unittest.TestCase):
             self.assertFalse(report["gameplay_collision_validation"])
             self.assertFalse(report["score_validation"])
 
-    def test_rejects_unrecognized_v4_indexed_notes(self):
+    def test_parses_v4_indexed_color_notes(self):
         from map_validation import _extract_notes
-        with self.assertRaisesRegex(ValueError, "v2/v3"):
-            _extract_notes({"version": "4.0.0", "colorNotesData": []})
+        notes, version = _extract_notes({
+            "version": "4.0.0",
+            "colorNotes": [{"b": 2.5, "i": 0}],
+            "colorNotesData": [{"x": 2, "y": 1, "c": 1, "d": 3}],
+        })
+        self.assertEqual(version, "4.0.0")
+        self.assertEqual(notes[0]["beat"], 2.5)
+        self.assertEqual((notes[0]["x"], notes[0]["y"], notes[0]["color"]), (2, 1, 1))
+
+    def test_rejects_invalid_v4_note_data_index(self):
+        from map_validation import _extract_notes
+        with self.assertRaisesRegex(ValueError, "index out of range"):
+            _extract_notes({
+                "version": "4.0.0",
+                "colorNotes": [{"b": 2.5, "i": 4}],
+                "colorNotesData": [],
+            })
+
+    def test_full_v4_info_and_beatmap_alignment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            replay_path = root / "seed.bsor"
+            map_path = root / "map.zip"
+            _make_seed(replay_path)
+            from bsor.Bsor import make_bsor
+            with replay_path.open("rb") as stream:
+                replay = make_bsor(stream)
+            event = Note()
+            event.note_id = 1118
+            event.event_time = 0.5
+            event.spawn_time = 0.0
+            event.event_type = NOTE_EVENT_MISS
+            event.lineIndex, event.noteLineLayer, event.colorType = 1, 1, 0
+            event.scoringType, event.cutDirection, event.cut = 0, 8, None
+            event.pre_score = event.post_score = event.acc_score = event.score = 0
+            replay.notes = [event]
+            with replay_path.open("wb") as stream:
+                replay.write(stream)
+
+            info = {
+                "version": "4.0.0",
+                "audio": {"songFilename": "song.ogg", "bpm": 120},
+                "difficultyBeatmaps": [{
+                    "difficulty": "Expert",
+                    "characteristic": "Standard",
+                    "beatmapDataFilename": "Expert.dat",
+                    "noteJumpMovementSpeed": 10,
+                    "noteJumpStartBeatOffset": 0,
+                }],
+            }
+            beatmap = {
+                "version": "4.0.0",
+                "colorNotes": [{"b": 1, "i": 0}],
+                "colorNotesData": [{"x": 1, "y": 1, "c": 0, "d": 8}],
+            }
+            with zipfile.ZipFile(map_path, "w") as zf:
+                zf.writestr("Info.dat", json.dumps(info))
+                zf.writestr("Expert.dat", json.dumps(beatmap))
+            report = validate_map_replay_alignment(map_path, replay_path)
+            self.assertEqual(report["map_format_version"], "4.0.0")
+            self.assertEqual(report["matched_events"], 1)
+            self.assertEqual(report["alignment_status"], "aligned")
 
 
 if __name__ == "__main__":
