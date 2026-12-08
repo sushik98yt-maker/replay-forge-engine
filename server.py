@@ -245,6 +245,29 @@ def download_training_candidate(job_id: str, candidate_id: int) -> FileResponse:
     )
 
 
+@app.get("/training/jobs/{job_id}/validation")
+def validate_training_seed(job_id: str) -> dict[str, Any]:
+    """Run structural map/replay alignment diagnostics on the uploaded seed."""
+    job = jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Training job not found")
+    job_dir = APP_DIR / job_id
+    try:
+        from map_validation import validate_map_replay_alignment
+        report = validate_map_replay_alignment(
+            job_dir / "map.zip",
+            job_dir / "seed.bsor",
+        )
+    except Exception as exc:
+        raise HTTPException(422, f"Map/replay diagnostic failed: {exc}") from exc
+    job["seed_alignment"] = report
+    return {
+        "job_id": job_id,
+        "diagnostic": report,
+        "note": "This is structural alignment only, not independent gameplay or score validation.",
+    }
+
+
 @app.get("/training/jobs/{job_id}")
 def get_training_job(job_id: str) -> dict[str, Any]:
     if job_id not in jobs:
