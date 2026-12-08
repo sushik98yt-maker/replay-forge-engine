@@ -1,9 +1,4 @@
-"""Replay Forge scoring/training API.
-
-This service scores uploaded BSOR files against uploaded Beat Saber map archives
-using SimSaber. It deliberately does not invent scores or claim an optimizer is
-working until a real candidate generator is connected.
-"""
+"""Replay Forge scoring API and experimental BSOR motion-variation jobs."""
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +27,38 @@ app.add_middleware(
     allow_headers=["*"]
 )
 
+
 jobs: dict[str, dict[str, Any]] = {}
+
+
+def _run_motion_generation(job_id: str, count: int) -> None:
+    job = jobs.get(job_id)
+    if not job:
+        return
+    job["status"] = "generating_variants"
+    job["message"] = "Generating smooth BSOR motion variations. Candidates are not scored or gameplay-validated."
+    try:
+        from candidate_engine import generate_motion_variants
+
+        job_dir = APP_DIR / job_id
+        candidates = generate_motion_variants(
+            job_dir / "seed.bsor",
+            job_dir / "candidates",
+            count=count,
+            seed=int(job_id.replace("-", "")[:8], 16),
+        )
+        job["candidates"] = candidates
+        job["trials_completed"] = len(candidates)
+        job["status"] = "candidates_ready_unscored"
+        job["message"] = (
+            "Motion variants generated and BSOR round-trip checked. "
+            "Scores are unknown: note-event records were inherited from the seed, "
+            "and independent saber-to-note collision validation is not implemented."
+        )
+    except Exception as exc:
+        job["status"] = "generation_failed"
+        job["error"] = str(exc)
+        job["message"] = "Candidate generation failed. No scores were produced."
 
 
 def _save_upload(upload: UploadFile, destination: Path) -> None:
@@ -160,6 +186,60 @@ async def create_training_job(
         ),
     }
     return jobs[job_id]
+
+
+@app.post("/training/jobs/{job_id}/generate")
+def generate_training_candidates(
+    job_id: str,
+    background_tasks: BackgroundTasks,
+    trials: int | None = None,
+) -> dict[str, Any]:
+    """Generate viewable experimental variants; this does not optimize a score."""
+    job = jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Training job not found")
+    if job.get("status") in {"generating_variants", "candidates_ready_unscored"}:
+        return job
+    count = trials if trials is not None else int(job["trials_requested"])
+    if count < 1 or count > 5000:
+        raise HTTPException(400, "trials must be between 1 and 5000")
+    background_tasks.add_task(_run_motion_generation, job_id, count)
+    job["status"] = "queued_variants"
+    job["trials_requested"] = count
+    job["trials_completed"] = 0
+    job["message"] = "Motion variation generation queued. Candidates will be unscored."
+    return job
+
+
+@app.get("/training/jobs/{job_id}/candidates")
+def list_training_candidates(job_id: str) -> dict[str, Any]:
+    job = jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Training job not found")
+    return {
+        "job_id": job_id,
+        "status": job.get("status"),
+        "scoring_status": "unscored",
+        "candidates": job.get("candidates", []),
+        "message": job.get("message"),
+    }
+
+
+@app.get("/training/jobs/{job_id}/candidates/{candidate_id}")
+def download_training_candidate(job_id: str, candidate_id: int) -> FileResponse:
+    job = jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Training job not found")
+    if candidate_id < 0:
+        raise HTTPException(404, "Candidate not found")
+    candidate_path = APP_DIR / job_id / "candidates" / f"candidate-{candidate_id:04d}.bsor"
+    if not candidate_path.is_file():
+        raise HTTPException(404, "Candidate not found")
+    return FileResponse(
+        candidate_path,
+        media_type="application/octet-stream",
+        filename=f"replay-forge-candidate-{candidate_id:04d}.bsor",
+    )
 
 
 @app.get("/training/jobs/{job_id}")
