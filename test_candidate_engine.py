@@ -1,3 +1,4 @@
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -94,6 +95,21 @@ class CandidateEngineTests(unittest.TestCase):
                 or abs(a.right_hand.y - b.right_hand.y) > 1e-7
                 for a, b in zip(baseline.frames, changed.frames)
             ))
+            for original_frame, candidate_frame in zip(baseline.frames, changed.frames):
+                for original_hand, candidate_hand in (
+                    (original_frame.left_hand, candidate_frame.left_hand),
+                    (original_frame.right_hand, candidate_frame.right_hand),
+                ):
+                    offset = math.dist(
+                        (original_hand.x, original_hand.y, original_hand.z),
+                        (candidate_hand.x, candidate_hand.y, candidate_hand.z),
+                    )
+                    self.assertLessEqual(offset, 0.06001)
+                    q_norm = math.sqrt(
+                        candidate_hand.x_rot ** 2 + candidate_hand.y_rot ** 2
+                        + candidate_hand.z_rot ** 2 + candidate_hand.w_rot ** 2
+                    )
+                    self.assertAlmostEqual(q_norm, 1.0, places=5)
 
     def test_rejects_out_of_range_trial_count(self):
         with tempfile.TemporaryDirectory() as tmp:
