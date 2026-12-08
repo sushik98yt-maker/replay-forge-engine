@@ -50,8 +50,8 @@ def _make_pulses(rng: random.Random, start: float, end: float, count: int):
         pulses.append({
             "center": start + rng.random() * span,
             "width": rng.uniform(0.12, 0.48),
-            "offset": [rng.uniform(-0.035, 0.035) for _ in range(3)],
-            "rotation": [math.radians(rng.uniform(-3.5, 3.5)) for _ in range(3)],
+            "offset": [rng.uniform(-0.015, 0.015) for _ in range(3)],
+            "rotation": [math.radians(rng.uniform(-2.0, 2.0)) for _ in range(3)],
         })
     return pulses
 
@@ -66,6 +66,16 @@ def _apply_hand_variation(hand: Any, t: float, pulses: list[dict]) -> None:
         rx += pulse["rotation"][0] * weight
         ry += pulse["rotation"][1] * weight
         rz += pulse["rotation"][2] * weight
+
+    # Bound the combined offset even when several pulse envelopes overlap.
+    distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if distance > 0.06:
+        scale = 0.06 / distance
+        dx, dy, dz = dx * scale, dy * scale, dz * scale
+    rotation = math.sqrt(rx * rx + ry * ry + rz * rz)
+    if rotation > math.radians(5):
+        scale = math.radians(5) / rotation
+        rx, ry, rz = rx * scale, ry * scale, rz * scale
 
     hand.x += dx
     hand.y += dy
@@ -98,7 +108,7 @@ def generate_motion_variants(
     for index in range(count):
         candidate = copy.deepcopy(original)
         if index > 0:
-            left_pulses = _make_pulses(rng, start, end, rng.randint(3, 8))
+            left_pulses = _make_pulses(rng, start, end, rng.randint(2, 5))
             right_pulses = _make_pulses(rng, start, end, rng.randint(3, 8))
             # Keep motion changes modest and smooth; head and note events remain
             # untouched. These are visualization candidates, not validated hits.
