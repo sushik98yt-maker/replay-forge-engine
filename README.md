@@ -6,7 +6,7 @@ FastAPI backend for Replay Forge.
 
 - `GET /health`: deployment health check.
 - `POST /score`: parses a map archive and BSOR, then runs SimSaber's score reconstruction routine.
-- `POST /training/jobs`: accepts a map ZIP and seed BSOR and creates a job record.
+- `POST /training/jobs`: accepts a map ZIP and seed BSOR, creates a job, and automatically queues the requested number of experimental motion variations (default 256).
 - `POST /training/jobs/{job_id}/generate`: generates experimental motion variations from the seed BSOR. Optional `trials` query parameter, 1–5000.
 - `GET /training/jobs/{job_id}`: reports job status.
 - `GET /training/jobs/{job_id}/candidates`: lists generated candidate metadata.
@@ -15,7 +15,7 @@ FastAPI backend for Replay Forge.
 
 ## Experimental candidate generator
 
-The first generator creates smooth, modest hand-position and hand-rotation variations of a seed replay and writes them as BSOR files. Candidate 0 is an unchanged copy of the seed. Each output is parsed again after writing to catch malformed BSOR serialization.
+The first generator automatically creates smooth, modest hand-position and hand-rotation variations of a seed replay and writes them as BSOR files. Candidate 0 is an unchanged copy of the seed. Each output is parsed again after writing to catch malformed BSOR serialization.
 
 **These candidates are unscored experiments, not proven gameplay.** The generator preserves the seed's note-event records and score metadata. It does not generate new note hits, detect misses, validate saber-to-note collisions, or calculate a trustworthy new score. Do not submit these variants to BeatLeader as new scored plays. The API intentionally does not label any candidate as "best".
 
