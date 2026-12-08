@@ -109,7 +109,7 @@ def generate_motion_variants(
         candidate = copy.deepcopy(original)
         if index > 0:
             left_pulses = _make_pulses(rng, start, end, rng.randint(2, 5))
-            right_pulses = _make_pulses(rng, start, end, rng.randint(3, 8))
+            right_pulses = _make_pulses(rng, start, end, rng.randint(2, 5))
             # Keep motion changes modest and smooth; head and note events remain
             # untouched. These are visualization candidates, not validated hits.
             for frame in candidate.frames:
