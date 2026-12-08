@@ -99,7 +99,7 @@ class MapValidationTests(unittest.TestCase):
             with replay_path.open("rb") as stream:
                 replay = make_bsor(stream)
             event = Note()
-            event.note_id = 1118
+            event.note_id = 1108
             event.event_time = 0.5
             event.spawn_time = 0.0
             event.event_type = NOTE_EVENT_MISS
