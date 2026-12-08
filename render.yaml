@@ -2,7 +2,7 @@ services:
   - type: web
     name: replay-forge-engine
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: CORS_ORIGINS
