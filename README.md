@@ -9,6 +9,7 @@ FastAPI backend for Replay Forge.
 - `POST /training/jobs`: accepts a map ZIP and seed BSOR, creates a job, and automatically queues the requested number of experimental motion variations (default 256).
 - `POST /training/jobs/{job_id}/generate`: generates experimental motion variations from the seed BSOR. Optional `trials` query parameter, 1–5000.
 - `GET /training/jobs/{job_id}`: reports job status.
+- `GET /training/jobs/{job_id}/validation`: checks seed replay note events against map notes by time, lane, layer and color (diagnostic only).
 - `GET /training/jobs/{job_id}/candidates`: lists generated candidate metadata.
 - `GET /training/jobs/{job_id}/candidates/{candidate_id}`: downloads a candidate BSOR.
 - `GET /training/jobs/{job_id}/best`: serves a best replay only if a future validated optimizer has produced one.
@@ -19,7 +20,7 @@ The first generator automatically creates smooth, modest hand-position and hand-
 
 **These candidates are unscored experiments, not proven gameplay.** The generator preserves the seed's note-event records and score metadata. It does not generate new note hits, detect misses, validate saber-to-note collisions, or calculate a trustworthy new score. Do not submit these variants to BeatLeader as new scored plays. The API intentionally does not label any candidate as "best".
 
-## Scoring limitations
+## Map/replay alignment diagnostics\n\nThe `/training/jobs/{job_id}/validation` endpoint parses legacy v2/v3 map note arrays and compares seed BSOR note events to map notes using timestamp, lane, layer and color. It reports unmatched events and unmatched map notes. This is a useful consistency check, but it is not saber collision physics, cut-direction validation, or score validation. v4 indexed note tables are explicitly rejected rather than guessed.\n\n## Scoring limitations
 
 The current SimSaber integration calls `calculate_score_assuming_valid_times`. This reconstructs swing/accuracy scoring from cut events already recorded in a replay, assuming their event times are valid. It is **not** a complete independent collision validator: it does not discover new note hits, prove misses, or validate that every recorded cut physically occurred at the correct time. The `/score` response states this validation scope and compares the reconstructed score with the score recorded in the BSOR.
 
